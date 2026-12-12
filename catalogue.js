@@ -142,7 +142,8 @@ const releases = [
    "Robert De Niro",
    "Ben Stiller",
    "Owen Wilson"
-  ]
+  ],
+  "poster": "https://fr.web.img6.acsta.net/c_310_420/img/e7/b2/e7b2d3047feb71205387d7e2b34d02a2.jpg"
  },
  {
   "id": "312529",
@@ -155,7 +156,8 @@ const releases = [
    "Chloé Jouannet",
    "Hailee Steinfeld",
    "Valérie Siclay"
-  ]
+  ],
+  "poster": "https://fr.web.img3.acsta.net/c_310_420/img/e1/e2/e1e26762a29dabe9fec6d1bf189bb4fa.jpg"
  },
  {
   "id": "1000028064",
@@ -168,7 +170,8 @@ const releases = [
    "Paul Kircher",
    "Romeo Beckham",
    "Guillaume Canet"
-  ]
+  ],
+  "poster": "https://fr.web.img6.acsta.net/c_310_420/img/11/a6/11a6a85afebfcb2a1afc709b8fb52794.jpg"
  },
  {
   "id": "1000027620",
@@ -181,7 +184,8 @@ const releases = [
    "Alba Rohrwacher",
    "Vincent Lindon",
    "Sharif Andoura"
-  ]
+  ],
+  "poster": "https://fr.web.img3.acsta.net/c_310_420/img/e8/48/e848a27240bab4b74850de107f5fd010.jpg"
  },
  {
   "id": "1000014559",
@@ -194,7 +198,8 @@ const releases = [
    "Adam Driver",
    "Scarlett Johansson",
    "Miles Teller"
-  ]
+  ],
+  "poster": "https://fr.web.img4.acsta.net/c_310_420/img/1b/6d/1b6dc1a4bbc7a3ae72b48a29cff63b90.jpg"
  },
  {
   "id": "1000004190",
@@ -207,7 +212,8 @@ const releases = [
    "Fabrice Luchini",
    "Emmanuelle Devos",
    "Chiara Mastroianni"
-  ]
+  ],
+  "poster": "https://fr.web.img3.acsta.net/c_310_420/img/38/58/3858f877d88532b0c1a8da62e26b8b2c.jpg"
  },
  {
   "id": "1000041096",
@@ -216,7 +222,8 @@ const releases = [
   "year": 2026,
   "genre": "Animation",
   "director": "Aurélie Raphaël",
-  "cast": []
+  "cast": [],
+  "poster": "https://fr.web.img3.acsta.net/c_310_420/img/bb/1e/bb1e2999f5a2305fa567bb78eb90bfdc.jpg"
  },
  {
   "id": "1000043822",
@@ -229,7 +236,8 @@ const releases = [
    "Bradley Fiomona",
    "Dieufera Sana",
    "Hubert Ngbolo"
-  ]
+  ],
+  "poster": "https://fr.web.img6.acsta.net/c_310_420/img/27/d1/27d1fc7fc7f29782118a7c970398c815.jpg"
  },
  {
   "id": "1000052290",
@@ -240,7 +248,8 @@ const releases = [
   "director": "Jakob Schuh, Max Lang, Johannes Weiland",
   "cast": [
    "Zabou Breitman"
-  ]
+  ],
+  "poster": "https://fr.web.img5.acsta.net/c_310_420/img/84/76/8476e2ac768c5221cd67cda165f5e31e.jpg"
  },
  {
   "id": "1000037949",
@@ -253,7 +262,8 @@ const releases = [
    "Jing Wu",
    "Nicholas Tse",
    "Yosh Yu"
-  ]
+  ],
+  "poster": "https://fr.web.img2.acsta.net/c_310_420/img/00/5e/005e5ba856cd2e9a41de055e2274b76c.jpg"
  },
  {
   "id": "1000044062",
@@ -262,7 +272,8 @@ const releases = [
   "year": 2026,
   "genre": "Documentaire",
   "director": "Alain Cavalier",
-  "cast": []
+  "cast": [],
+  "poster": "https://fr.web.img2.acsta.net/c_310_420/img/7c/64/7c6421b192e7900a1fc602eab7f61260.jpg"
  },
  {
   "id": "1000012306",
@@ -274,7 +285,8 @@ const releases = [
   "cast": [
    "Misael Saavedra",
    "Catalina Saavedra"
-  ]
+  ],
+  "poster": "https://fr.web.img4.acsta.net/c_310_420/img/94/3d/943dbe6e743568aa646d57789f2903d4.jpg"
  },
  {
   "id": "1000023042",
@@ -287,7 +299,8 @@ const releases = [
    "Youhyun Cho",
    "Hyeonmok Kim",
    "Dae-Hae Cho"
-  ]
+  ],
+  "poster": "https://fr.web.img3.acsta.net/c_310_420/img/73/1d/731dd9b688c6d86b3d41dc04983f0df3.jpg"
  },
  {
   "id": "1000009924",
@@ -300,7 +313,8 @@ const releases = [
    "Gilbert Laumord",
    "Marie-Evelyne Lessard",
    "Fabrice Yvanoff Sénat"
-  ]
+  ],
+  "poster": "https://fr.web.img3.acsta.net/c_310_420/img/a7/3d/a73da829281476a377bea2203781b8b7.jpg"
  },
  {
   "id": "1000054743",
@@ -309,7 +323,8 @@ const releases = [
   "year": 2026,
   "genre": "Divers",
   "director": "Jérôme Lévy, Eduardo Carretié, Raphaël Jouzeau",
-  "cast": []
+  "cast": [],
+  "poster": "https://fr.web.img6.acsta.net/c_310_420/img/13/c4/13c447cc4e0698eefd6c9169f12df1c8.jpg"
  },
  {
   "id": "1000044473",
@@ -318,7 +333,8 @@ const releases = [
   "year": 2026,
   "genre": "Documentaire",
   "director": "Bertrand Vinsu, Alexis Amiotte",
-  "cast": []
+  "cast": [],
+  "poster": "https://fr.web.img6.acsta.net/c_310_420/img/1d/c7/1dc74ffeca1011416012fec15889d9f7.jpg"
  },
  {
   "id": "1000044518",
@@ -331,7 +347,8 @@ const releases = [
    "Ayushmann Khurrana",
    "Sharvari Wagh",
    "Anupam Kher"
-  ]
+  ],
+  "poster": "https://fr.web.img6.acsta.net/c_310_420/img/80/f8/80f8396000cc3f98bed5faf6146128d7.jpg"
  },
  {
   "id": "1000047833",
@@ -344,7 +361,8 @@ const releases = [
    "Mysskin",
    "Keerthy Suresh",
    "Maala Parvathi"
-  ]
+  ],
+  "poster": "https://fr.web.img5.acsta.net/c_310_420/img/4d/dc/4ddce4639bfc040e6d83c22ecc6e4614.jpg"
  },
  {
   "id": "1000027246",
@@ -353,7 +371,8 @@ const releases = [
   "year": 2026,
   "genre": "Action",
   "director": "",
-  "cast": []
+  "cast": [],
+  "poster": "https://fr.web.img4.acsta.net/c_310_420/img/f4/fd/f4fda76362f37fc2434673cab375199f.jpg"
  },
  {
   "id": "1000042502",
@@ -364,7 +383,8 @@ const releases = [
   "director": "André Rieu",
   "cast": [
    "André Rieu"
-  ]
+  ],
+  "poster": "https://fr.web.img3.acsta.net/c_310_420/img/30/99/3099ee5545009bf79121798718ef9f86.jpg"
  },
  {
   "id": "1000022517",
@@ -376,7 +396,8 @@ const releases = [
   "cast": [
    "Mayara Magri",
    "Reece Clarke"
-  ]
+  ],
+  "poster": "https://fr.web.img2.acsta.net/c_310_420/img/4d/e3/4de39ed9a1c2c15219681e7d3f05de64.jpg"
  },
  {
   "id": "313265",
@@ -389,7 +410,8 @@ const releases = [
    "Christian Clavier",
    "François-Xavier Demaison",
    "Bernard Alane"
-  ]
+  ],
+  "poster": "https://fr.web.img3.acsta.net/c_310_420/img/5d/82/5d822abd6caebdff0b065a16e93b7f76.jpg"
  },
  {
   "id": "1000031164",
@@ -402,7 +424,8 @@ const releases = [
    "Hanns Zischler",
    "Sandra Hüller",
    "August Diehl"
-  ]
+  ],
+  "poster": "https://fr.web.img2.acsta.net/c_310_420/img/7f/46/7f464f4f65963547a0178df4eb1ea0f1.jpg"
  },
  {
   "id": "302095",
@@ -415,7 +438,8 @@ const releases = [
    "Alexis Manenti",
    "Julian Swiezewski",
    "Armindo Alves"
-  ]
+  ],
+  "poster": "https://fr.web.img5.acsta.net/c_310_420/img/0e/76/0e7668d9363d3f802f54dc5dd2e92ae3.jpg"
  },
  {
   "id": "1000018371",
@@ -428,7 +452,8 @@ const releases = [
    "Leïla Bekhti",
    "Matthias Schoenaerts",
    "Melvil Poupaud"
-  ]
+  ],
+  "poster": "https://fr.web.img5.acsta.net/c_310_420/img/03/32/0332a2d334cbea8daf1ef07ddbe68a6f.jpg"
  },
  {
   "id": "269068",
@@ -441,7 +466,8 @@ const releases = [
    "Robert Downey Jr.",
    "Chris Evans",
    "Chris Hemsworth"
-  ]
+  ],
+  "poster": "https://fr.web.img2.acsta.net/c_310_420/img/d3/5f/d35f9f0615c4f5113709105a3590b362.jpg"
  },
  {
   "id": "324508",
@@ -454,7 +480,8 @@ const releases = [
    "Timothée Chalamet",
    "Zendaya",
    "Jason Momoa"
-  ]
+  ],
+  "poster": "https://fr.web.img6.acsta.net/c_310_420/img/21/29/2129fe829e43bdd836a3219ee3636b3c.jpg"
  },
  {
   "id": "1000024810",
@@ -467,7 +494,8 @@ const releases = [
    "Guitarricadelafuente",
    "Miguel Bernardeau",
    "Carlos González"
-  ]
+  ],
+  "poster": "https://fr.web.img6.acsta.net/c_310_420/img/2a/aa/2aaaeec1f24dd816fb91b12be2a8d8d9.jpg"
  },
  {
   "id": "1000026607",
@@ -480,6 +508,7 @@ const releases = [
    "Raphaël Quenard",
    "François Cluzet",
    "Magalie Lépine Blondeau"
-  ]
+  ],
+  "poster": "https://fr.web.img6.acsta.net/c_310_420/img/4a/39/4a3994a03e2e35c28deccc76f826d3e1.jpg"
  }
 ];
