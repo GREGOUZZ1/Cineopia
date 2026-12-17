@@ -1,0 +1,34 @@
+name: Séances de Bordeaux Gambetta
+on:
+  schedule:
+    - cron: '21 5,13,19 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['tools/programme.py', '.github/workflows/programme.yml']
+permissions:
+  contents: write
+concurrency: programme-ugc
+jobs:
+  horaires:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 tools/programme.py
+      - name: Publier uniquement les horaires sur la branche programme
+        run: |
+          cp programme.json "$RUNNER_TEMP/programme.json"
+          git restore programme.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git ls-remote --exit-code origin refs/heads/programme; then
+            git fetch --depth=1 origin programme
+            git switch --detach FETCH_HEAD
+          else
+            git switch --orphan programme
+          fi
+          cp "$RUNNER_TEMP/programme.json" programme.json
+          git add programme.json
+          git commit -m "Actualiser les séances UGC"
+          git push origin HEAD:refs/heads/programme
