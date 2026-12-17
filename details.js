@@ -1,3 +1,4 @@
+const clean = value => value.toLocaleLowerCase('fr').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[’']/g,' ');
 const filmQuery = `query Film($s:String!){
   popularTitles(country:FR,first:12,filter:{searchQuery:$s,objectTypes:[MOVIE]}){
     edges{node{... on Movie{
@@ -37,45 +38,189 @@ function formatDetails(movie){
   return {cast:names('ACTOR'),directors:names('DIRECTOR'),links:[...links.values()]};
 }
 const pagesHosting=location.hostname.endsWith('.github.io');
-function availabilityLink(title){
-  const href='https://www.justwatch.com/fr/recherche?q='+encodeURIComponent(title);
-  return '<p><a class="link" href="'+esc(href)+'" target="_blank" rel="noopener">Voir les offres à jour sur JustWatch France ↗</a></p>';
-}
-async function loadFilmDetails(f){
-  if(pagesHosting)return;
-  if(detailsCache.has(f.id)||detailRequests.has(f.id))return;
-  detailRequests.add(f.id);
-  try{
-    const r=await fetch('/disponibilite-fr',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({query:filmQuery,variables:{s:f.title}}),signal:AbortSignal.timeout(15000)});
-    if(!r.ok)throw Error();
-    const data=await r.json(),edges=data.data?.popularTitles?.edges;
-    if(!Array.isArray(edges))throw Error();
-    const movie=edges.map(e=>e.node).find(m=>sameFilm(m,f));
-    if(movie)detailsCache.set(f.id,formatDetails(movie));
-  }catch{f.offersError=true}finally{
-    detailRequests.delete(f.id);
-    if(dialog.open&&detailId===f.id)detail(f.id);
+// A film can be opened from the curated catalogue, Cinemeta, Wikipedia or Wikidata.
+const filmAliases = {
+  '278742':['tt15239678','Dune: Part Two'],
+  '255238':['tt6751668','Gisaengchung'],
+  '207825':['tt2278388'],
+  '225953':['tt2582802'],
+  '114782':['tt0816692'],
+  '37485':['tt0245429','Spirited Away','Sen to Chihiro no kamikakushi'],
+  '229490':['tt3783958'],
+  '265621':['tt8613070','Portrait of a Lady on Fire'],
+  '211012':['tt1877830'],
+  '226509':['tt2543164','Arrival'],
+  '314885':['tt27503384'],
+  '143692':['tt1375666'],
+  '27063':['tt0211915','Amélie','Amelie from Montmartre']
+};
+const byImdb=new Map(), byTitleYear=new Map();
+for(const film of [...films,...releases]){
+  const [imdb,...titles]=filmAliases[film.id]||[];
+  if(imdb)byImdb.set(imdb,film);
+  for(const name of [film.title,...titles]){
+    byTitleYear.set(normalizedTitle(name)+'|'+film.year,film);
   }
 }
-function creditsAndOffers(f){
-  const data=detailsCache.get(f.id)||preparedDetails[f.id], waiting=!pagesHosting&&(detailRequests.has(f.id)||(!data&&!f.offersError));
-  const director=data?.directors?.join(', ')||f.director, actors=data?.cast?.length?data.cast:f.cast||[];
-  const blank=waiting?'Chargement…':'Non renseigné';
-  const items=offerItems(data?.links||[]);
-  return peopleBlock('Réalisation',director?director.split(', '):[],blank)+peopleBlock('Acteurs',actors,blank)+'<h3>Où le voir en France ?</h3>'+(items?'<ul class="offers">'+items+'</ul><small>Données JustWatch</small>':'<p>'+ (waiting?'Recherche des plateformes…':f.offersError&&!data?'Disponibilités momentanément indisponibles.':'Aucune offre française identifiée.')+'</p>')+(pagesHosting?availabilityLink(f.title):'');
+function referenceFilm(f){
+  if(preparedDetails[f.id])return f;
+  if(byImdb.has(f.id))return byImdb.get(f.id);
+  const local=byTitleYear.get(normalizedTitle(f.title)+'|'+f.year);
+  if(!local||(/^tt\d+$/.test(f.id)&&filmAliases[local.id]?.[0]&&filmAliases[local.id][0]!==f.id))return f;
+  return local;
+}
+function preparedFor(f){
+  return preparedDetails[referenceFilm(f).id];
 }
 
-function offerItems(links){
-  const services=new Map();
-  for(const offer of links){
-    if(offer.type!=='Cinéma')services.set(offer.name+'|'+offer.type,offer);
+// The French Apple store supports cross-origin searches with a named callback.
+let storeRequest=0;
+const recentSearches=[];
+function searchStore(title){
+  const now=Date.now();
+  while(recentSearches.length&&now-recentSearches[0]>=60000)recentSearches.shift();
+  if(recentSearches.length>=18)return Promise.reject(Error('Limite de recherche'));
+  recentSearches.push(now);
+  return new Promise((resolve,reject)=>{
+    const script=document.createElement('script');
+    const callback='cineopiaStore'+(++storeRequest);
+    const finish=data=>{
+      clearTimeout(timer);
+      script.remove();
+      delete window[callback];
+      if(Array.isArray(data?.results))resolve(data.results);
+      else reject(Error('Boutique indisponible'));
+    };
+    const timer=setTimeout(()=>finish(null),8000);
+    window[callback]=finish;
+    script.onerror=()=>finish(null);
+    script.referrerPolicy='no-referrer';
+    script.src='https://itunes.apple.com/search?country=fr&media=movie&entity=movie&limit=12&term='+encodeURIComponent(title)+'&callback='+callback;
+    document.head.append(script);
+  });
+}
+function storeOffers(results,f){
+  const offers=[];
+  for(const item of results){
+    if(item?.kind!=='feature-movie'||item.currency!=='EUR'||!f.year)continue;
+    const url=item.trackViewUrl;
+    if(!/^https:\/\/(?:itunes|tv)\.apple\.com\/fr\//i.test(url))continue;
+    const title=item.trackName?.replace(/\s*\((?:VF|VOST|VOSTFR|VO|\d{4})\)$/i,'');
+    if(normalizedTitle(title)!==normalizedTitle(f.title))continue;
+    const difference=Math.abs(Number(item.releaseDate?.slice(0,4))-Number(f.year));
+    if(difference!==0&&!(difference===1&&f.director&&normalizedTitle(f.director)===normalizedTitle(item.artistName)))continue;
+    for(const [type,sd,hd] of [['Location',item.trackRentalPrice,item.trackHdRentalPrice],['Achat',item.trackPrice,item.trackHdPrice]]){
+      const prices=[sd,hd].filter(p=>Number.isFinite(p)&&p>0);
+      if(prices.length)offers.push({name:'Apple TV Store',type,url,price:Math.min(...prices)});
+    }
   }
-  return [...services.values()].map(offer=>{
-    const path=offer.icon||providerIcons[offer.name];
-    const logo=path?.startsWith('/icon/')?'<img alt="" width="36" height="36" src="https://images.justwatch.com'+esc(path.replace('{format}','webp'))+'">':'';
-    const label=offer.type==='Location' ? (Number.isFinite(offer.price)?'Location dès '+offer.price.toLocaleString('fr-FR',{style:'currency',currency:'EUR'}):'Location · tarif indisponible') : offer.type;
-    return '<li><a class="link" href="'+esc(offer.url)+'" target="_blank" rel="noopener noreferrer">'+logo+esc(offer.name)+' · '+esc(label)+'</a></li>';
-  }).join('');
+  return offers;
+}
+function usable(offer){
+  return offer?.name?.trim()&&offer.type&&/^https?:\/\/[^\s]+$/i.test(offer.url);
+}
+async function loadFilmDetails(f){
+  if(!f||detailsCache.has(f.id)||detailRequests.has(f.id))return;
+  const local=referenceFilm(f), known=preparedFor(f);
+  if(pagesHosting&&known?.links?.some(usable))return;
+  detailRequests.add(f.id);
+  delete f.offersError;
+  try{
+    if(!pagesHosting){
+      try{
+        const r=await fetch('/disponibilite-fr',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({query:filmQuery,variables:{s:local.title}}),signal:AbortSignal.timeout(8000)});
+        if(r.ok){
+          const edges=(await r.json()).data?.popularTitles?.edges||[];
+          const movie=edges.map(e=>e.node).find(m=>sameFilm(m,f));
+          if(movie)detailsCache.set(f.id,formatDetails(movie));
+        }
+      }catch{/* Static hosting has no discovery endpoint. */}
+    }
+    const current=detailsCache.get(f.id);
+    if(!current?.links?.some(usable)&&!known?.links?.some(usable)&&local.year){
+      const links=storeOffers(await searchStore(local.title),local);
+      detailsCache.set(f.id,{...current,links,store:true});
+    }
+  }catch{f.offersError=true}
+  finally{
+    detailRequests.delete(f.id);
+    // Keep the user's scroll position, focus and cast photos intact.
+    if(dialog.open&&detailId===f.id){
+      const box=dialog.querySelector('.watch');
+      if(box)box.innerHTML=filmAvailability(f);
+      if(detailsCache.get(f.id)?.cast?.length){
+        const credits=dialog.querySelector('.credits');
+        if(credits){credits.innerHTML=filmPeople(f);fillPortraits(credits)}
+      }
+    }
+  }
+}
+function filmPeople(f){
+  const data=detailsCache.get(f.id), known=preparedFor(f);
+  const director=data?.directors?.join(', ')||known?.directors?.join(', ')||f.director;
+  const actors=data?.cast?.length?data.cast:known?.cast?.length?known.cast:f.cast||[];
+  return (director?peopleBlock('Réalisation',director.split(', ')):'')+(actors.length?peopleBlock('Distribution',actors):'');
+}
+function filmAvailability(f){
+  const data=detailsCache.get(f.id), known=preparedFor(f);
+  const links=data?.links?.some(usable)?data.links:known?.links||[];
+  const pending=!links.some(usable)&&!f.offersError&&!data&&!!f.year;
+  return watchContent(referenceFilm(f).title,links,{pending,error:f.offersError,source:data?.store?'Apple TV Store':'JustWatch'});
+}
+function creditsAndOffers(f){
+  return '<section class="watch" aria-live="polite">'+filmAvailability(f)+'</section><div class="credits">'+filmPeople(f)+'</div>';
+}
+function providerIcon(name,icon){
+  const path=icon||providerIcons[name];
+  if(!path?.startsWith('/icon/'))return '';
+  return '<img alt="" width="34" height="34" loading="lazy" src="https://images.justwatch.com'+esc(path.replace('{format}','webp'))+'">';
+}
+function offerRows(links){
+  const services=new Map();
+  for(const offer of links.filter(usable)){
+    const name=offer.name.trim();
+    if(!services.has(name))services.set(name,new Map());
+    const modes=services.get(name), previous=modes.get(offer.type);
+    if(!previous||Number.isFinite(offer.price)&&(!Number.isFinite(previous.price)||offer.price<previous.price))modes.set(offer.type,offer);
+  }
+  const rank=o=>['Gratuit','Abonnement','Avec publicité','Location','Achat','Cinéma'].indexOf(o.type);
+  const sorted=[...services.values()].map(m=>[...m.values()].sort((a,b)=>rank(a)-rank(b)));
+  sorted.sort(([a],[b])=>rank(a)-rank(b)||(a.price??Infinity)-(b.price??Infinity));
+  return sorted.map(offers=>{
+    const first=offers[0];
+    const label=offers.map(o=>{
+      if(o.type==='Cinéma')return 'Voir les séances';
+      if(!['Location','Achat'].includes(o.type)||!Number.isFinite(o.price))return o.type;
+      return o.type+' dès '+o.price.toLocaleString('fr-FR',{style:'currency',currency:'EUR'});
+    }).join(' · ');
+    const name=first.name==='Cinemas Pathe'?'Pathé':first.name;
+    return '<li><a href="'+esc(first.url)+'" target="_blank" rel="noopener noreferrer">'+providerIcon(first.name,first.icon)+'<span><b>'+esc(name)+'</b><small>'+esc(label)+'</small></span><i aria-hidden="true">↗</i></a></li>';
+  });
+}
+function offerList(links){
+  const rows=offerRows(links);
+  const list=items=>'<ul class="offers">'+items.join('')+'</ul>';
+  return list(rows.slice(0,6))+(rows.length>6?'<details><summary>Autres plateformes ('+(rows.length-6)+')</summary>'+list(rows.slice(6))+'</details>':'');
+}
+function watchContent(title,links,{series=false,pending=false,error=false,source=''}={}){
+  const valid=links.filter(usable), home=valid.filter(o=>o.type!=='Cinéma'), cinema=valid.filter(o=>o.type==='Cinéma');
+  const term=encodeURIComponent(title);
+  let html='<div class="watch-title"><h3>Où '+(series?'la':'le')+' voir ?</h3><span>France</span></div>';
+  if(home.length)html+=offerList(home);
+  if(cinema.length)html+='<h4>En salle</h4>'+offerList(cinema);
+  if(valid.length){
+    const note=[source?'Source · '+source:'',series?'Les offres peuvent varier selon la saison.':'Tarifs et disponibilités à vérifier sur le site.'].filter(Boolean).join(' — ');
+    html+='<small class="note">'+esc(note)+'</small>';
+  }else{
+    const message=pending?'Recherche des offres en France…':error?'La recherche des offres a échoué. Tu peux vérifier directement sur les plateformes.':'Aucune offre confirmée en France pour ce titre.';
+    html+='<p role="status">'+message+'</p>';
+  }
+  html+='<a class="verify" href="https://www.justwatch.com/fr/recherche?q='+term+'" target="_blank" rel="noopener noreferrer">Vérifier sur JustWatch France <span aria-hidden="true">↗</span></a>';
+  if(!home.length){
+    const searches=[['Netflix','https://www.netflix.com/search?q='],['Amazon Prime Video','https://www.primevideo.com/search/ref=atv_nb_sr?phrase='],['Apple TV','https://tv.apple.com/fr/search?term=']];
+    html+='<div class="lookup"><small>Rechercher ce titre sur</small>'+searches.map(([name,url])=>'<a href="'+url+term+'" target="_blank" rel="noopener noreferrer">'+providerIcon(name)+esc(name==='Amazon Prime Video'?'Prime Video':name)+'</a>').join('')+'</div>';
+  }
+  return html;
 }
 
 const providerIcons = {

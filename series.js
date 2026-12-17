@@ -117,14 +117,15 @@ document.addEventListener('click',async event=>{
   const summary=s.summary?new DOMParser().parseFromString(s.summary,'text/html').body.textContent:'';
   const info=[s.premiered?.slice(0,4),s.genres?.join(', ')].filter(Boolean);
   inside.innerHTML=detailHeader(s.name,s.image?.medium,info.join(' · '),summary)+
-    '<p class="show-seasons dim">Chargement des saisons…</p><div class="show-credits">Chargement de la distribution…</div>'+
-    '<h3>Où la voir en France ?</h3><div class="show-offers"></div>'+
+    '<p class="show-seasons dim">Chargement des saisons…</p><section class="watch show-offers" aria-live="polite"></section>'+
+    '<div class="show-credits">Chargement de la distribution…</div>'+
     '<div class="actions"><a class="link" href="'+esc(s.url)+'" target="_blank" rel="noopener">Fiche TVmaze</a></div>';
   const seasonsBox=inside.querySelector('.show-seasons');
   maze('shows/'+s.id+'/seasons').then(seasons=>{
     seasonsBox.textContent=seasons.length?seasonLabel(seasons.length):'Nombre de saisons non renseigné';
   }).catch(()=>{seasonsBox.textContent='Nombre de saisons indisponible'});
   dialog.showModal();
+  dialog.scrollTop=0;
   showAvailability(s,inside.querySelector('.show-offers'));
   const box=inside.querySelector('.show-credits');
   try{
@@ -149,14 +150,10 @@ const seriesPages={
 const seriesQuery=filmQuery.replace('query Film','query Series').replace('[MOVIE]','[SHOW]').replace('on Movie','on Show');
 async function showAvailability(s,box){
   const [name,url]=seriesPages[s.id]||[];
-  const fallback=[{name,url,type:name==='Apple TV'?'Consulter les offres':'Abonnement'}];
-  const display=links=>'<ul class="offers">'+offerItems(links)+'</ul>';
-  const unavailable='<p>Disponibilités françaises momentanément indisponibles.</p>';
-  box.innerHTML=url?display(fallback):'<p role="status">Recherche des plateformes…</p>';
-  if(pagesHosting){
-    box.innerHTML=(url?display(fallback):'')+availabilityLink(s.name);
-    return;
-  }
+  const fallback=url?[{name,url,type:name==='Apple TV'?'Consulter les offres':'Abonnement'}]:[];
+  const display=(links,options={})=>{box.innerHTML=watchContent(s.name,links,{series:true,...options})};
+  display(fallback,{pending:!pagesHosting});
+  if(pagesHosting)return;
   try{
     const response=await fetch('/disponibilite-fr',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({query:seriesQuery,variables:{s:s.name}}),signal:AbortSignal.timeout(12000)});
     if(!response.ok)throw Error();
@@ -164,7 +161,8 @@ async function showAvailability(s,box){
     const match=result.data?.popularTitles?.edges.map(e=>e.node).find(n=>sameFilm(n,{id:s.externals?.imdb,title:s.name,year:s.premiered?.slice(0,4)}));
     if(match){
       const links=formatDetails(match).links.filter(l=>l.type!=='Cinéma');
-      box.innerHTML=links.length?display(links)+'<small>Données JustWatch · La disponibilité peut varier selon la saison.</small>':'<p>Aucune offre française recensée.</p>';
-    }else if(!url)box.innerHTML='<p>Aucune offre française identifiée.</p>';
-  }catch{if(!url)box.innerHTML=unavailable}
+      if(links.some(usable)){display(links,{source:'JustWatch'});return}
+    }
+    display(fallback);
+  }catch{display(fallback,{error:true})}
 }

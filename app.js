@@ -15,7 +15,6 @@ try {
 let genre = 'Tous', query = '', detailId = null;
 const esc = value => String(value ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const dateLabel = date => new Intl.DateTimeFormat('fr-FR',{dateStyle:'long',timeZone:'UTC'}).format(new Date(date+'T12:00:00Z'));
-const clean = value => value.toLocaleLowerCase('fr').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[’']/g,' ');
 function page(){return ['acteurs','series','sorties','liste','recherche'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'decouvrir'}
 function saveButton(f,small=false){
   const on=saved.has(f.id);
@@ -31,16 +30,39 @@ function row(f){
 const featured = films.slice(0,5);
 let slide = 0;
 function featureContent(){
-  const f = featured[slide];
-  const image = slide === 0 ? 'assets/dune.webp' : f.poster;
-  return `<div class="hero-copy"><div class="kicker">Film à la une · ${slide+1} / ${featured.length}</div><h1>${esc(f.title)}</h1>
-    <div class="meta">${esc([f.year,f.runtime,f.genre].join(' / '))}</div><p>${esc(f.about)}</p>
-    <div class="actions"><button class="primary" data-open="${f.id}">Découvrir le film</button>${saveButton(f)}</div></div>
-    <figure class="scene"><img class="back" src="${esc(image)}" alt=""></figure>`;
+  const f=featured[slide];
+  const imdb=filmAliases[f.id][0];
+  const backdrop=slide===0?'assets/dune.webp':'https://images.metahub.space/background/medium/'+imdb+'/img';
+  const title=slide===0?'Dune<span>Deuxième partie</span>':esc(f.title);
+  const position=featured.map((_,i)=>'<i'+(slide===i?' class="current"':'')+'></i>').join('');
+  return `<figure class="scene"><img class="back" data-fallback="${esc(f.poster)}" src="${esc(backdrop)}" alt=""></figure>
+    <div class="hero-copy"><div class="kicker">Film à la une</div>
+    <h1 class="${slide===2?'long':''}">${title}</h1>
+    <div class="meta">${esc(f.year)}<i></i>${esc(f.runtime)}<i></i>${esc(f.genre)}</div>
+    <p>${esc(f.about)}</p>
+    <div class="actions"><button class="primary" data-open="${f.id}">Découvrir le film <span aria-hidden="true">→</span></button>${saveButton(f)}</div></div>
+    <div class="progress" aria-hidden="true"><b>0${slide+1}</b>${position}0${featured.length}</div>`;
 }
+document.addEventListener('error',event=>{
+  const image=event.target;
+  if(image.tagName!=='IMG')return;
+  if(image.dataset.fallback){
+    image.classList.add('from-poster');
+    const src=image.dataset.fallback;
+    delete image.dataset.fallback;
+    image.src=src;
+  }else if(!image.closest('.cover[data-poster]')){
+    const face=image.closest('.headshot');
+    if(face)face.textContent=face.dataset.person.split(' ').map(w=>w[0]).slice(0,2).join('');
+    else image.remove();
+  }
+},true);
 function moveSlide(){
   slide = (slide + 1) % featured.length;
-  main.querySelector('.feature-body').innerHTML = featureContent();
+  const body=main.querySelector('.feature-body');
+  const focus=body.contains(document.activeElement)?(document.activeElement.hasAttribute('data-save')?'[data-save]':'[data-open]'):null;
+  body.innerHTML=featureContent();
+  if(focus)body.querySelector(focus)?.focus({preventScroll:true});
 }
 setInterval(()=>{
   const hero = main.querySelector('.hero');
@@ -48,7 +70,7 @@ setInterval(()=>{
 },7000);
 function home(){
   const genres=['Tous',...new Set(films.map(f=>f.genre))];
-  return `<div class="hero" role="region" aria-label="Films à la une"><div class="feature-body">${featureContent()}</div></div>`+'<section><div class="heading"><h2>La sélection</h2><a class="link" href="#recherche">Tout le catalogue</a></div><div class="filters" aria-label="Genre">'+genres.map(g=>'<button class="pill" data-genre="'+g+'" aria-pressed="'+(g===genre)+'">'+g+'</button>').join('')+'</div>'+cards(genre==='Tous'?films:films.filter(f=>f.genre===genre))+'</section>';
+  return `<div class="hero" role="region" aria-label="Films à la une"><div class="feature-body">${featureContent()}</div></div>`+'<section><div class="heading"><h2>Notre sélection</h2><a class="link" href="#recherche">Catalogue <span aria-hidden="true">→</span></a></div><div class="filters" aria-label="Genre">'+genres.map(g=>'<button class="pill" data-genre="'+g+'" aria-pressed="'+(g===genre)+'">'+g+'</button>').join('')+'</div>'+cards(genre==='Tous'?films:films.filter(f=>f.genre===genre))+'</section>';
 }
 function calendar(){
   const dates=[...new Set(releases.map(f=>f.date))];
@@ -78,15 +100,22 @@ function render(){
   const p=page();
   const names={acteurs:'Acteurs',series:'Séries',decouvrir:'Découvrir',sorties:'Sorties',liste:'Ma liste',recherche:'Rechercher'};
   document.title=names[p]+' · Cineopia';
-  document.querySelectorAll('nav a').forEach(a=>{if(a.hash==='#'+p)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
+  document.querySelectorAll('nav a').forEach(a=>{
+    if(a.hash==='#'+p){
+      a.setAttribute('aria-current','page');
+      const nav=a.parentElement;
+      if(nav.scrollWidth>nav.clientWidth)nav.scrollLeft=a.offsetLeft-(nav.clientWidth-a.offsetWidth)/2;
+    }else a.removeAttribute('aria-current');
+  });
   document.getElementById('count').textContent=saved.size;
   if(p==='recherche'){
-    main.innerHTML='<h1 class="page-title">Explorer le catalogue</h1><input id="query" class="query" type="search" aria-label="Titre, cinéaste ou genre" placeholder="Ex. Titanic, Avatar, Amélie…" value="'+esc(query)+'"><section id="results">'+results()+'</section>';
+    main.innerHTML='<h1 class="page-title">Catalogue</h1><input id="query" class="query" type="search" aria-label="Titre, cinéaste ou genre" placeholder="Ex. Titanic, Avatar, Amélie…" value="'+esc(query)+'"><section id="results">'+results()+'</section>';
   } else if(p==='acteurs'){renderActors()} else if(p==='series'){renderSeries()} else main.innerHTML=p==='sorties'?calendar():p==='liste'?list():home();
 }
 function detailHeader(title,poster,info,about){
-  return (poster?'<img src="'+esc(poster)+'" alt="">':'')+'<h2>'+esc(title)+'</h2>'+
-    '<div class="dim">'+esc(info)+'</div>'+(about?'<p>'+esc(about)+'</p>':'');
+  return '<div class="detail-heading">'+(poster?'<img class="detail-poster" src="'+esc(poster)+'" alt="">':'')+
+    '<div><h2 id="detail-title">'+esc(title)+'</h2><div class="dim">'+esc(info)+'</div></div></div>'+
+    (about?'<p class="synopsis">'+esc(about)+'</p>':'');
 }
 function detail(id){
   const f=byId.get(id);
@@ -95,7 +124,7 @@ function detail(id){
   const source=/^tt/.test(f.id)?'<a class="link" href="https://www.imdb.com/title/'+f.id+'/" target="_blank" rel="noopener">Fiche IMDb</a>':f.article?'<a class="link" href="https://en.wikipedia.org/wiki/'+encodeURIComponent(f.article)+'" target="_blank" rel="noopener">Fiche Wikipédia</a>':'';
   const info=[f.year,f.runtime,f.genre].filter(Boolean).join(' · ');
   document.getElementById('inside').innerHTML=detailHeader(f.title,f.poster,info,f.about)+(f.date?'<p>Sortie française le '+dateLabel(f.date)+'</p>':'')+creditsAndOffers(f)+'<div class="actions">'+saveButton(f)+source+'</div>';
-  if(!dialog.open)dialog.showModal();
+  if(!dialog.open){dialog.showModal();dialog.scrollTop=0}
   fillPortraits();
 }
 document.addEventListener('click',event=>{
