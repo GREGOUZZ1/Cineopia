@@ -119,40 +119,93 @@ function storeOffers(results,f){
 function usable(offer){
   return offer?.name?.trim()&&offer.type&&/^https?:\/\/[^\s]+$/i.test(offer.url);
 }
+// The public index is split by year so no personal list or search term is uploaded.
+const offerYears=new Map();
+async function yearOffers(year){
+  if(!/^\d{4}$/.test(String(year))||year<1920||year>new Date().getFullYear())return null;
+  let entry=offerYears.get(year);
+  if(!entry||Date.now()-entry.time>3600000){
+    const promise=(async()=>{
+      const res=await fetch('https://raw.githubusercontent.com/GREGOUZZ1/Cineopia/offres-fr/catalog/'+year+'.json?v=1',{signal:AbortSignal.timeout(8500)});
+      if(!res.ok)throw Error('Index indisponible');
+      const data=await res.json();
+      if(!Array.isArray(data.films)||!data.films.length||!/^\d{4}-\d{2}-\d{2}$/.test(data.date))throw Error('Index invalide');
+      return data;
+    })();
+    entry={time:Date.now(),promise};
+    if(offerYears.size>=8)offerYears.delete(offerYears.keys().next().value);
+    offerYears.set(year,entry);
+  }
+  try{return await entry.promise}
+  catch(error){if(offerYears.get(year)===entry)offerYears.delete(year);throw error}
+}
+function selectOfferRow(data,f,local,imdb,allowTitle){
+  if(!data)return;
+  let row=imdb&&data.films.find(r=>r[2]===imdb);
+  if(!row&&allowTitle){
+    const names=new Set([local.title,f.title,...(filmAliases[local.id]||[]).slice(1)].map(normalizedTitle).filter(Boolean));
+    const matches=data.films.filter(r=>(!imdb||!r[2]||r[2]===imdb)&&
+      (names.has(normalizedTitle(r[0]))||names.has(normalizedTitle(r[1]))));
+    if(matches.length===1)row=matches[0];
+  }
+  if(!row)return;
+  const [title,,id,path,offers]=row;
+  const links=offers.map(([name,type,price,url,icon])=>({name,type,price,url,icon})).filter(usable);
+  return {title,imdb:id,path,date:data.date,links};
+}
+async function frenchOffers(f,local){
+  const imdb=/^tt\d+$/.test(f.id)?f.id:filmAliases[local.id]?.[0];
+  const year=Number(local.year||f.year);
+  const primary=selectOfferRow(await yearOffers(year),f,local,imdb,true);
+  if(primary||!imdb)return primary;
+  // Festival and theatrical releases can fall in different years. Only accept the same IMDb ID.
+  const adjacent=await Promise.allSettled([year-1,year+1].map(yearOffers));
+  for(const other of adjacent){
+    const match=selectOfferRow(other.value,f,local,imdb,false);
+    if(match)return match;
+  }
+  if(adjacent.some(r=>r.status==='rejected'))throw Error('Index partiel');
+}
+function refreshOffersFor(f){
+  if(dialog.open&&detailId===f.id){
+    const box=dialog.querySelector('.watch');
+    if(box)box.innerHTML=filmAvailability(f);
+  }
+}
 async function loadFilmDetails(f){
-  if(!f||detailsCache.has(f.id)||detailRequests.has(f.id))return;
-  const local=referenceFilm(f), known=preparedFor(f);
-  if(pagesHosting&&known?.links?.some(usable))return;
+  if(!f||detailRequests.has(f.id))return;
+  const old=detailsCache.get(f.id);
+  if(old&&Date.now()-old.checked<(old.error?60000:3600000))return;
+  const local=referenceFilm(f),known=preparedFor(f);
+  const result={checked:Date.now(),links:[],sources:[]};
   detailRequests.add(f.id);
-  delete f.offersError;
   try{
-    if(!pagesHosting){
+    let match;
+    try{match=await frenchOffers(f,local)}catch{result.error=true}
+    if(match){
+      result.path=match.path;result.title=match.title;
+      result.date=match.date;result.links=match.links;
+      if(match.links.length)result.sources.push('JustWatch · '+dateLabel(match.date));
+    }
+    const savedLinks=(known?.links||[]).filter(usable);
+    if(!match&&savedLinks.some(o=>o.type!=='Cinéma')){
+      result.links=savedLinks.filter(o=>o.type!=='Cinéma');
+      result.sources.push('JustWatch · données enregistrées');
+    }
+    const cinema=savedLinks.filter(o=>o.type==='Cinéma');
+    result.links=[...result.links,...cinema];
+    detailsCache.set(f.id,result);
+    if(!result.links.some(o=>o.type!=='Cinéma')){
+      refreshOffersFor(f);
+      const title=match?.title||local.title;
       try{
-        const r=await fetch('/disponibilite-fr',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({query:filmQuery,variables:{s:local.title}}),signal:AbortSignal.timeout(8000)});
-        if(r.ok){
-          const edges=(await r.json()).data?.popularTitles?.edges||[];
-          const movie=edges.map(e=>e.node).find(m=>sameFilm(m,f));
-          if(movie)detailsCache.set(f.id,formatDetails(movie));
-        }
-      }catch{/* Static hosting has no discovery endpoint. */}
+        const apple=storeOffers(await searchStore(title),{...local,title});
+        if(apple.length){result.links.push(...apple);result.sources.push('Apple TV Store')}
+      }catch{result.error=true}
     }
-    const current=detailsCache.get(f.id);
-    if(!current?.links?.some(usable)&&!known?.links?.some(usable)&&local.year){
-      const links=storeOffers(await searchStore(local.title),local);
-      detailsCache.set(f.id,{...current,links,store:true});
-    }
-  }catch{f.offersError=true}
-  finally{
+  }finally{
     detailRequests.delete(f.id);
-    // Keep the user's scroll position, focus and cast photos intact.
-    if(dialog.open&&detailId===f.id){
-      const box=dialog.querySelector('.watch');
-      if(box)box.innerHTML=filmAvailability(f);
-      if(detailsCache.get(f.id)?.cast?.length){
-        const credits=dialog.querySelector('.credits');
-        if(credits){credits.innerHTML=filmPeople(f);fillPortraits(credits)}
-      }
-    }
+    refreshOffersFor(f);
   }
 }
 function filmPeople(f){
@@ -162,10 +215,11 @@ function filmPeople(f){
   return (director?peopleBlock('Réalisation',director.split(', ')):'')+(actors.length?peopleBlock('Distribution',actors):'');
 }
 function filmAvailability(f){
-  const data=detailsCache.get(f.id), known=preparedFor(f);
-  const links=data?.links?.some(usable)?data.links:known?.links||[];
-  const pending=!links.some(usable)&&!f.offersError&&!data&&!!f.year;
-  return watchContent(referenceFilm(f).title,links,{pending,error:f.offersError,source:data?.store?'Apple TV Store':'JustWatch'});
+  const data=detailsCache.get(f.id);
+  const links=data?.links||preparedFor(f)?.links||[];
+  const pending=detailRequests.has(f.id)||!data;
+  return watchContent(data?.title||referenceFilm(f).title,links,{pending,error:data?.error,
+    source:data?.sources?.join(' + ')||'JustWatch',path:data?.path});
 }
 function creditsAndOffers(f){
   return '<section class="watch" aria-live="polite">'+filmAvailability(f)+'</section><div class="credits">'+filmPeople(f)+'</div>';
@@ -179,8 +233,9 @@ function offerRows(links){
   const services=new Map();
   for(const offer of links.filter(usable)){
     const name=offer.name.trim();
-    if(!services.has(name))services.set(name,new Map());
-    const modes=services.get(name), previous=modes.get(offer.type);
+    const service=name+'|'+offer.url;
+    if(!services.has(service))services.set(service,new Map());
+    const modes=services.get(service), previous=modes.get(offer.type);
     if(!previous||Number.isFinite(offer.price)&&(!Number.isFinite(previous.price)||offer.price<previous.price))modes.set(offer.type,offer);
   }
   const rank=o=>['Gratuit','Abonnement','Avec publicité','Location','Achat','Cinéma'].indexOf(o.type);
@@ -202,20 +257,29 @@ function offerList(links){
   const list=items=>'<ul class="offers">'+items.join('')+'</ul>';
   return list(rows.slice(0,6))+(rows.length>6?'<details><summary>Autres plateformes ('+(rows.length-6)+')</summary>'+list(rows.slice(6))+'</details>':'');
 }
-function watchContent(title,links,{series=false,pending=false,error=false,source=''}={}){
+function watchContent(title,links,{series=false,pending=false,error=false,source='',path=''}={}){
   const valid=links.filter(usable), home=valid.filter(o=>o.type!=='Cinéma'), cinema=valid.filter(o=>o.type==='Cinéma');
   const term=encodeURIComponent(title);
   let html='<div class="watch-title"><h3>Où '+(series?'la':'le')+' voir ?</h3><span>France</span></div>';
-  if(home.length)html+=offerList(home);
+  if(home.length){
+    const included=home.filter(o=>['Gratuit','Abonnement','Avec publicité'].includes(o.type));
+    const paid=home.filter(o=>!included.includes(o));
+    if(included.length&&paid.length){
+      html+='<h4>En streaming</h4>'+offerList(included)+'<h4>Location et achat</h4>'+offerList(paid);
+    }else html+=offerList(home);
+    if(pending&&!series)html+='<p role="status">Vérification des offres françaises…</p>';
+  }
   if(cinema.length)html+='<h4>En salle</h4>'+offerList(cinema);
   if(valid.length){
-    const note=[source?'Source · '+source:'',series?'Les offres peuvent varier selon la saison.':'Tarifs et disponibilités à vérifier sur le site.'].filter(Boolean).join(' — ');
+    const note=[source?'Source · '+source:'',error&&home.length?'Mise à jour incomplète.':'',series?'Les offres peuvent varier selon la saison.':'Tarifs et disponibilités à vérifier sur le site.'].filter(Boolean).join(' — ');
     html+='<small class="note">'+esc(note)+'</small>';
-  }else{
-    const message=pending?'Recherche des offres en France…':error?'La recherche des offres a échoué. Tu peux vérifier directement sur les plateformes.':'Aucune offre confirmée en France pour ce titre.';
+  }
+  if(!home.length){
+    const message=pending?'Recherche des offres en France…':error?'Certaines plateformes n’ont pas pu être vérifiées. Consulte JustWatch pour les offres à jour.':'Aucune offre vidéo trouvée dans les sources consultées. D’autres plateformes peuvent proposer ce titre.';
     html+='<p role="status">'+message+'</p>';
   }
-  html+='<a class="verify" href="https://www.justwatch.com/fr/recherche?q='+term+'" target="_blank" rel="noopener noreferrer">Vérifier sur JustWatch France <span aria-hidden="true">↗</span></a>';
+  const destination=path.startsWith('/fr/film/')?esc(path):'/fr/recherche?q='+term;
+  html+='<a class="verify" href="https://www.justwatch.com'+destination+'" target="_blank" rel="noopener noreferrer">Vérifier sur JustWatch France <span aria-hidden="true">↗</span></a>';
   if(!home.length){
     const searches=[['Netflix','https://www.netflix.com/search?q='],['Amazon Prime Video','https://www.primevideo.com/search/ref=atv_nb_sr?phrase='],['Apple TV','https://tv.apple.com/fr/search?term=']];
     html+='<div class="lookup"><small>Rechercher ce titre sur</small>'+searches.map(([name,url])=>'<a href="'+url+term+'" target="_blank" rel="noopener noreferrer">'+providerIcon(name)+esc(name==='Amazon Prime Video'?'Prime Video':name)+'</a>').join('')+'</div>';
