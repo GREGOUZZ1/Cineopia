@@ -19,6 +19,7 @@ async function loadArchive(){
     });
     archiveReady=true;
   }catch{archiveFailed=true}
+  indexWatchArchive();
   if(page()==='recherche')updateResults();
 }
 function updateResults(){

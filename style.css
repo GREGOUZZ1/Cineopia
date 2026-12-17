@@ -237,3 +237,82 @@ summary,.verify { cursor: pointer; margin-top: 12px; font-size: .88rem }
 @media(prefers-reduced-motion:reduce){
   *,*::before,*::after { animation: none!important; transition: none!important }
 }
+
+/* Mon cinéma and Letterboxd */
+nav { gap: clamp(14px,1.55vw,28px) }
+.section-top,.import-panel,.cinema-controls,.watch-tools,.cinema-title,.cinema-links,.watch-flag { display:flex; align-items:center; gap:16px }
+.section-top,.cinema-controls,.import-panel,.cinema-title { justify-content:space-between }
+.section-top { margin:clamp(34px,4.2vw,70px) 0 30px; align-items:end; flex-wrap:wrap }
+.section-top .page-title { margin:12px 0 0; font-size:clamp(2.6rem,5.3vw,5.6rem) }
+.section-top .kicker:has(.lbmark):before { display:none }
+.lbmark { display:inline-block; flex:none; width:12px; height:12px; background:#00d16e; box-shadow:-10px 0 #ff8000,10px 0 #41bbf6; border-radius:50%; margin-inline:10px }
+.import-panel { padding:24px; border-radius:16px; background:var(--panel); border:1px solid var(--line); flex-wrap:wrap }
+.import-panel b { font-size:1.15rem }
+.import-panel p,.instructions p,#import-note:not(:empty) { font-size:.91rem; margin-top:8px; color:#bdbfc5 }
+.instructions { margin:14px 0 24px; color:var(--sub) }
+.instructions .link { display:inline }
+#clear-watch { color:#efaba0; font-size:.86rem; margin-top:12px }
+.watch-tools { margin:24px 0 }
+.watch-tools .query { margin-bottom:0; flex:1; min-width:0 }
+.theater-badge { position:absolute; bottom:10px; left:10px; font-size:.73rem; font-weight:800; letter-spacing:.02em; background:var(--gold); color:#241500; padding:4px 9px; border-radius:6px; box-shadow:0 2px 6px #0005 }
+.cinema-controls { flex-wrap:wrap; margin-bottom:20px }
+#language { padding:10px; font:inherit; font-size:.86rem; color:var(--ink); background:var(--panel); border:1px solid var(--line); border-radius:10px }
+.date-rail { margin-bottom:8px; scrollbar-width:thin }
+.date-rail .pill:first-letter,.ticket small:first-child:first-letter { text-transform:uppercase }
+.date-rail .pill[aria-pressed=true], #only-watch[aria-pressed=true], #watch-current[aria-pressed=true] { background:var(--gold); color:#211602 }
+.listing { display:grid; grid-template-columns:clamp(106px,12vw,166px) minmax(0,1fr); align-items:start; gap:clamp(16px,2.4vw,36px); padding:28px 0; border-top:1px solid var(--line) }
+.bill-poster { display:block; min-width:0 }
+.bill-poster .poster-label { font-size:1.15rem; min-width:0; padding:8px }
+.listing h2 { font:700 clamp(1.7rem,2.6vw,2.6rem)/1 var(--display); letter-spacing:-.01em; text-wrap:balance }
+.listing h2 button { text-align:left }
+.listing h2 button:hover,.cinema-title a,.watch-flag { color:var(--gold) }
+.listing .dim { font-size:.9rem; margin-top:7px }
+.watch-flag { font-size:.78rem; font-weight:700; margin-bottom:9px; width:fit-content; gap:7px }
+.watch-flag .lbmark { transform:scale(.75) }
+.showtimes { margin:16px 0 6px; display:grid; gap:10px; grid-template-columns:repeat(4,minmax(0,1fr)); max-width:790px }
+.ticket { display:flex; flex-direction:column; padding:14px; border-radius:12px; background:#1b1d22; border:1px solid var(--line); font-size:.83rem; color:#eee; line-height:1.45 }
+.ticket:hover,.ticket:focus-visible { background:#27241f; border-color:var(--gold); color:white }
+.ticket b { font-size:1.65rem; line-height:1.2; margin:4px 0; letter-spacing:-.04em; font-variant-numeric:tabular-nums }
+.ticket small { color:#b5b7c1; font-size:.78rem }
+.ticket em { color:var(--gold); font-weight:700; margin-top:10px; font-style:normal }
+.cinema-title { flex-wrap:wrap; gap:4px }
+#inside .cinema-title h3 { margin:0 }
+.cinema-title a { font-size:.82rem }
+.film-cinema { margin-top:22px; border-top:1px solid var(--line); padding-top:18px }
+.film-cinema .ticket { background:#22252a; padding:10px }
+.film-cinema .note { margin-top:10px }
+.cinema-links { flex-wrap:wrap; margin-top:12px }
+.cinema-links .link { font-size:.84rem }
+.listing summary,.film-cinema summary { color:#c7c7cf }
+@media(max-width:1110px){
+  .bar { flex-wrap:wrap; gap:0; padding-top:10px }
+  nav { order:3; width:100%; height:50px; justify-content:space-between }
+}
+@media(max-width:820px){
+  .showtimes { grid-template-columns:repeat(2,minmax(0,1fr)) }
+}
+@media(max-width:650px){
+  .section-top { margin:28px 0 20px; gap:12px }
+  .section-top .page-title { font-size:clamp(2rem,8.6vw,3rem) }
+  .section-top .link { font-size:.83rem }
+  .import-panel { padding:16px }
+  .import-panel .primary { width:100% }
+  .watch-tools { gap:9px }
+  .watch-tools .query { padding:11px 9px }
+  .listing { grid-template-columns:74px minmax(0,1fr); gap:12px; padding:22px 0 }
+  .listing-copy { display:contents }
+  .listing-copy .film-info { align-self:center; min-width:0 }
+  .listing h2 { font-size:1.45rem; overflow-wrap:anywhere }
+  .listing .dim { font-size:.79rem }
+  .listing .showtimes,.listing details { grid-column:1/-1; margin:0 }
+  .listing details .showtimes { margin-top:12px }
+  .listing summary { margin:0 }
+  .ticket { padding:11px }
+  .cinema-controls { gap:8px }
+  #language { font-size:.8rem; max-width:46% }
+  .cinema-controls .link { font-size:.78rem }
+  .cinema-title { display:block }
+  .date-rail { margin-bottom:6px }
+  nav { gap:18px; font-size:.83rem }
+  nav a { font-size:.83rem }
+}

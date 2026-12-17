@@ -5,7 +5,7 @@ const byId = new Map(all.map(f => [f.id,f]));
 const key = 'app-film-liste-v1';
 try {
   const records=JSON.parse(localStorage.getItem('app-film-fiches')||'[]');
-  for(const f of records)if(/^(?:(?:tt|w)[0-9]+|wdQ[0-9]+)$/.test(f?.id) && typeof f.title==='string')byId.set(f.id,f);
+  for(const f of records)if(/^(?:(?:tt|w|ugc)[0-9]+|wdQ[0-9]+|lb-[a-zA-Z0-9_-]+)$/.test(f?.id) && typeof f.title==='string')byId.set(f.id,f);
 } catch {}
 let saved = new Set();
 try {
@@ -15,14 +15,14 @@ try {
 let genre = 'Tous', query = '', detailId = null;
 const esc = value => String(value ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const dateLabel = date => new Intl.DateTimeFormat('fr-FR',{dateStyle:'long',timeZone:'UTC'}).format(new Date(date+'T12:00:00Z'));
-function page(){return ['acteurs','series','sorties','liste','recherche'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'decouvrir'}
+function page(){return ['cinema','watchlist','acteurs','series','sorties','liste','recherche'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'decouvrir'}
 function saveButton(f,small=false){
   const on=saved.has(f.id);
   const label=on?'Retirer de ma liste':'Ajouter à ma liste';
   return '<button class="'+(small?'add':'secondary')+'" data-save="'+f.id+'" aria-label="'+esc(label+' · '+f.title)+'" aria-pressed="'+on+'">'+(small?(on?'✓':'+'):(on?'✓ Dans ma liste':'+ Ma liste'))+'</button>';
 }
 function cards(items){
-  return '<div class="grid">'+items.map(f=>'<article class="card"><button class="movie" data-open="'+f.id+'"><span class="cover" data-poster="'+f.id+'"><span class="poster-label" aria-hidden="true">'+esc(f.title)+'</span>'+(f.poster?'<img loading="lazy" src="'+esc(f.poster)+'" alt="">':'')+'</span><strong>'+esc(f.title)+'</strong><span class="dim">'+esc(f.year+' · '+f.genre)+'</span></button>'+saveButton(f,true)+'</article>').join('')+'</div>';
+  return '<div class="grid">'+items.map(f=>'<article class="card"><button class="movie" data-open="'+f.id+'"><span class="cover" data-poster="'+f.id+'"><span class="poster-label" aria-hidden="true">'+esc(f.title)+'</span>'+(f.poster?'<img loading="lazy" src="'+esc(f.poster)+'" alt="">':'')+cinemaBadge(f)+'</span><strong>'+esc(f.title)+'</strong><span class="dim">'+esc([f.year,f.genre].filter(Boolean).join(' · '))+'</span></button>'+saveButton(f,true)+'</article>').join('')+'</div>';
 }
 function row(f){
   return '<button class="row" data-open="'+f.id+'"><strong>'+esc(f.title)+'</strong><span class="dim">'+esc(f.genre)+'</span><span aria-hidden="true">＋</span></button>';
@@ -98,7 +98,7 @@ function results(){
 }
 function render(){
   const p=page();
-  const names={acteurs:'Acteurs',series:'Séries',decouvrir:'Découvrir',sorties:'Sorties',liste:'Ma liste',recherche:'Rechercher'};
+  const names={cinema:'Mon cinéma',watchlist:'Ma Watchlist',acteurs:'Acteurs',series:'Séries',decouvrir:'Découvrir',sorties:'Sorties',liste:'Ma liste',recherche:'Rechercher'};
   document.title=names[p]+' · Cineopia';
   document.querySelectorAll('nav a').forEach(a=>{
     if(a.hash==='#'+p){
@@ -110,7 +110,7 @@ function render(){
   document.getElementById('count').textContent=saved.size;
   if(p==='recherche'){
     main.innerHTML='<h1 class="page-title">Catalogue</h1><input id="query" class="query" type="search" aria-label="Titre, cinéaste ou genre" placeholder="Ex. Titanic, Avatar, Amélie…" value="'+esc(query)+'"><section id="results">'+results()+'</section>';
-  } else if(p==='acteurs'){renderActors()} else if(p==='series'){renderSeries()} else main.innerHTML=p==='sorties'?calendar():p==='liste'?list():home();
+  } else if(p==='cinema'){renderCinema()} else if(p==='watchlist'){renderWatchlist()} else if(p==='acteurs'){renderActors()} else if(p==='series'){renderSeries()} else main.innerHTML=p==='sorties'?calendar():p==='liste'?list():home();
 }
 function detailHeader(title,poster,info,about){
   return '<div class="detail-heading">'+(poster?'<img class="detail-poster" src="'+esc(poster)+'" alt="">':'')+
@@ -123,7 +123,7 @@ function detail(id){
   detailId=id;
   const source=/^tt/.test(f.id)?'<a class="link" href="https://www.imdb.com/title/'+f.id+'/" target="_blank" rel="noopener">Fiche IMDb</a>':f.article?'<a class="link" href="https://en.wikipedia.org/wiki/'+encodeURIComponent(f.article)+'" target="_blank" rel="noopener">Fiche Wikipédia</a>':'';
   const info=[f.year,f.runtime,f.genre].filter(Boolean).join(' · ');
-  document.getElementById('inside').innerHTML=detailHeader(f.title,f.poster,info,f.about)+(f.date?'<p>Sortie française le '+dateLabel(f.date)+'</p>':'')+creditsAndOffers(f)+'<div class="actions">'+saveButton(f)+source+'</div>';
+  document.getElementById('inside').innerHTML=detailHeader(f.title,f.poster,info,f.about)+(f.date?'<p>Sortie française le '+dateLabel(f.date)+'</p>':'')+'<section class="film-cinema">'+cinemaSection(f)+'</section>'+creditsAndOffers(f)+'<div class="actions">'+saveButton(f)+source+'</div>';
   if(!dialog.open){dialog.showModal();dialog.scrollTop=0}
   fillPortraits();
 }
@@ -134,9 +134,9 @@ document.addEventListener('click',event=>{
   if(b.dataset.save){
     const id=b.dataset.save;
     if(saved.has(id))saved.delete(id);else saved.add(id);
-    try{localStorage.setItem('app-film-fiches',JSON.stringify([...saved].filter(id=>/^(w|tt)/.test(id)).map(id=>byId.get(id)).filter(Boolean)));localStorage.setItem(key,JSON.stringify([...saved]))}catch{}
+    try{localStorage.setItem('app-film-fiches',JSON.stringify([...saved].filter(id=>/^(w|tt|lb-|ugc)/.test(id)).map(id=>byId.get(id)).filter(Boolean).map(({letterboxd,sessions,...film})=>film)));localStorage.setItem(key,JSON.stringify([...saved]))}catch{}
     const inDialog=dialog.open;
-    if(page()==='acteurs'){
+    if(['acteurs','watchlist','cinema'].includes(page())){
       document.querySelectorAll('main [data-save="'+id+'"]').forEach(button=>{button.outerHTML=saveButton(byId.get(id),true)});
       document.getElementById('count').textContent=saved.size;
     }else render();
@@ -145,7 +145,7 @@ document.addEventListener('click',event=>{
     scope.querySelector('[data-save="'+id+'"]')?.focus({preventScroll:true});
   }
   if(b.dataset.genre){genre=b.dataset.genre;render();main.querySelector('[data-genre="'+genre+'"]').focus({preventScroll:true})}
-  if(b.id==='searchbtn'){if(page()==='acteurs')document.getElementById('actor-query').focus();else if(page()==='series')document.getElementById('series-query').focus();else if(page()==='recherche')document.getElementById('query').focus();else location.hash='recherche'}
+  if(b.id==='searchbtn'){if(page()==='watchlist'&&document.getElementById('watch-query'))document.getElementById('watch-query').focus();else if(page()==='acteurs')document.getElementById('actor-query').focus();else if(page()==='series')document.getElementById('series-query').focus();else if(page()==='recherche')document.getElementById('query').focus();else location.hash='recherche'}
   if(b.id==='close')dialog.close();
 });
 dialog.addEventListener('close',()=>{main.querySelector(detailId?.startsWith('series-')?'[data-show="'+detailId.slice(7)+'"]':'[data-open="'+detailId+'"]')?.focus({preventScroll:true});detailId=null});
@@ -153,6 +153,7 @@ dialog.addEventListener('click',e=>{if(e.target===dialog){const r=dialog.getBoun
 main.addEventListener('input',e=>{if(e.target.id==='query'){query=e.target.value;resultsLimit=36;searchOnline()}});
 window.addEventListener('hashchange',()=>{if(dialog.open)dialog.close();render();window.scrollTo(0,0);if(page()==='recherche')document.getElementById('query').focus()});
 observeCovers(main);
+launchCinema();
 render();
 
 loadArchive();
